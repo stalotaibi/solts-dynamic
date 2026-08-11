@@ -1,0 +1,71 @@
+{
+  "solana": {
+    "commitment": "confirmed",
+    "maxRetries": 3,
+    "retryDelay": 1000
+  },
+  "market": {
+    "provider": "dexscreener",
+    "defaultPair": "SOL",
+    "cacheTtlSeconds": 60,
+    "watchlist": ["SOL"],
+    "useTopGainers": true,
+    "topGainersCount": 20,
+    "scanSource": "earlyMovers",
+    "watchlistRefreshMinutes": 15,
+    "maxTokenAgeSeconds": 86400,
+    "minLiquidityUsd": 15000,
+    "candidateScoreThreshold": 0.55,
+    "minTokenAgeSeconds": 3600
+  },
+  "indicators": {
+    "indicators": {
+      "volumeSpike": { "enabled": false, "weight": 0, "params": { "period": 5, "spikeMultiplier": 2 } },
+      "macd": { "enabled": true, "weight": 0.35, "params": { "fastPeriod": 8, "slowPeriod": 17, "signalPeriod": 9 } },
+      "ema": { "enabled": true, "weight": 0.35, "params": { "shortPeriod": 5, "longPeriod": 13 } },
+      "bollinger": { "enabled": true, "weight": 0.25, "params": { "period": 14, "stdDev": 2 } },
+      "rsi": { "enabled": true, "weight": 0.05, "params": { "period": 14 } },
+      "atr": { "enabled": true, "weight": 0, "params": { "period": 14 } }
+    },
+    "signalThreshold": 0.30,
+    "requireConsensus": false
+  },
+  "trading": {
+    "riskManagement": {
+      "maxPositionSize": 0.15,
+      "riskPerTrade": 0.02,
+      "maxDailyLoss": 0.10,
+      "maxDrawdown": 0.20,
+      "maxConcurrentPositions": 3
+    },
+    "entry": {
+      "minSignalStrength": 0.35,
+      "minConfidence": 0.3,
+      "requireVolumeConfirmation": false,
+      "cooldownMinutes": 15
+    },
+    "exit": {
+      "stopLoss": 0.25,
+      "takeProfit": [10.0],
+      "trailingStop": true,
+      "trailingStopDistance": 0.20,
+      "maxHoldMinutes": 1440,
+      "stopLossAtrMultiplier": 2.5,
+      "trailingStopAtrMultiplier": 2,
+      "partialExitPercents": [1.0],
+      "indicatorExitEnabled": false,
+      "dynamicHoldTime": false
+    },
+    "execution": {
+      "slippageTolerance": 0.01,
+      "maxRetries": 3,
+      "confirmationTimeout": 30,
+      "paperOnly": true
+    }
+  },
+  "timing": {
+    "scanIntervalMs": 30000,
+    "monitorIntervalMs": 10000
+  },
+  "logLevel": "INFO"
+}

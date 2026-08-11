@@ -43,23 +43,11 @@ export class RiskManager {
     this.cooldownMinutes = config.entry.cooldownMinutes;
   }
 
-  calculatePositionSize(
-    balance: number,
-    entryPrice: number,
-    stopLossPrice: number
-  ): number {
-    if (entryPrice <= 0) {
-      throw new RiskManagementError('Invalid entry price', 'INVALID_ENTRY_PRICE');
-    }
-
+  calculatePositionSize(balance: number, entryPrice: number, stopLossPrice: number): number {
+    if (entryPrice <= 0) throw new RiskManagementError('Invalid entry price', 'INVALID_ENTRY_PRICE');
     const riskAmount = balance * this.config.riskPerTrade;
     const priceRisk = Math.abs(entryPrice - stopLossPrice);
-
-    if (priceRisk === 0) {
-      throw new RiskManagementError('Invalid stop loss price', 'INVALID_STOP_LOSS');
-    }
-
-    // Position size in SOL: risk budget divided by the fraction of price at risk
+    if (priceRisk === 0) throw new RiskManagementError('Invalid stop loss price', 'INVALID_STOP_LOSS');
     const riskFraction = priceRisk / entryPrice;
     const positionSizeSol = riskAmount / riskFraction;
     const maxPositionSol = balance * this.config.maxPositionSize;
@@ -77,31 +65,19 @@ export class RiskManager {
       logger.warn('Drawdown limit breached — blocking new entries');
       return false;
     }
-
     if (currentPositions >= this.config.maxConcurrentPositions) {
-      logger.warn('Maximum concurrent positions reached', {
-        current: currentPositions,
-        max: this.config.maxConcurrentPositions,
-      });
+      logger.warn('Maximum concurrent positions reached', { current: currentPositions, max: this.config.maxConcurrentPositions });
       return false;
     }
-
     if (this.dailyPnL <= -this.config.maxDailyLoss * balance) {
-      logger.warn('Daily loss limit reached', {
-        dailyPnL: this.dailyPnL,
-        limit: this.config.maxDailyLoss * balance,
-      });
+      logger.warn('Daily loss limit reached', { dailyPnL: this.dailyPnL, limit: this.config.maxDailyLoss * balance });
       return false;
     }
-
     const now = Date.now();
     if (now - this.lastTradeTime < this.cooldownMinutes * 60 * 1000) {
-      logger.debug('Cooldown period active', {
-        remaining: Math.ceil((this.cooldownMinutes * 60 * 1000 - (now - this.lastTradeTime)) / 1000),
-      });
+      logger.debug('Cooldown period active', { remaining: Math.ceil((this.cooldownMinutes * 60 * 1000 - (now - this.lastTradeTime)) / 1000) });
       return false;
     }
-
     return true;
   }
 
@@ -113,13 +89,9 @@ export class RiskManager {
       const drawdown = (this.peakBalance - currentBalance) / this.peakBalance;
       this.maxDrawdown = Math.max(this.maxDrawdown, drawdown);
     }
-
     if (this.maxDrawdown >= this.config.maxDrawdown) {
       if (!this.drawdownBreached) {
-        logger.error('Maximum drawdown reached — blocking new entries', undefined, {
-          maxDrawdown: this.maxDrawdown,
-          limit: this.config.maxDrawdown,
-        });
+        logger.error('Maximum drawdown reached — blocking new entries', undefined, { maxDrawdown: this.maxDrawdown, limit: this.config.maxDrawdown });
       }
       this.drawdownBreached = true;
     } else {
@@ -128,15 +100,10 @@ export class RiskManager {
   }
 
   addPosition(position: Omit<Position, 'remainingSize' | 'partialExits' | 'highWaterMark'>): void {
-    const full: Position = {
-      ...position,
-      remainingSize: position.size,
-      partialExits: 0,
-      highWaterMark: position.entryPrice,
-    };
+    const full: Position = { ...position, remainingSize: position.size, partialExits: 0, highWaterMark: position.entryPrice };
     this.positions.set(full.id, full);
     this.lastTradeTime = Date.now();
-    logger.info('Position added', { positionId: full.id, size: full.size });
+    logger.info('Position added', { positionId: full.id, symbol: full.symbol, entryPrice: full.entryPrice, highWaterMark: full.highWaterMark });
   }
 
   removePosition(positionId: string): void {
@@ -149,41 +116,57 @@ export class RiskManager {
     }
   }
 
+  // FIXED: Pure 20% from peak trailing logic
   updatePositionPrice(positionId: string, currentPrice: number, currentATR?: number): void {
     const position = this.positions.get(positionId);
     if (!position) return;
 
     position.currentPrice = currentPrice;
     if (currentATR != null && currentATR > 0) position.currentATR = currentATR;
-    if (currentPrice > position.highWaterMark) position.highWaterMark = currentPrice;
 
-    // ATR-based trailing stop
-    if (position.trailingStop != null || this.exitConfig.trailingStop) {
-      const atrMult = this.exitConfig.trailingStopAtrMultiplier ?? 1.5;
-      const atr = position.currentATR ?? 0;
-      const atrTrail = atr > 0 ? atr * atrMult : 0;
-      const fixedTrail = position.trailingStop
-        ? position.trailingStop * position.entryPrice
-        : this.exitConfig.trailingStopDistance * position.entryPrice;
-      const trailDistance = atrTrail > 0 ? Math.max(atrTrail, fixedTrail * 0.5) : fixedTrail;
-      const trailingStopPrice = position.highWaterMark - trailDistance;
+    // Update high water mark if new peak
+    if (currentPrice > position.highWaterMark) {
+      position.highWaterMark = currentPrice;
+      logger.debug('New ATH for position', { positionId, symbol: position.symbol, highWaterMark: position.highWaterMark });
+    }
 
+    // PURE PERCENTAGE TRAILING - 20% from peak
+    if (this.exitConfig.trailingStop) {
+      const trailingPct = this.exitConfig.trailingStopDistance ?? 0.20;
+      const trailingStopPrice = position.highWaterMark * (1 - trailingPct);
+      
+      // Only move stop up, never down
       if (trailingStopPrice > (position.stopLoss || 0)) {
+        const oldStop = position.stopLoss;
         position.stopLoss = trailingStopPrice;
+        const dropFromPeak = ((position.highWaterMark - currentPrice) / position.highWaterMark) * 100;
+        logger.info('Trailing stop updated (20% logic)', {
+          positionId,
+          symbol: position.symbol,
+          highWaterMark: position.highWaterMark,
+          currentPrice,
+          dropFromPeak: dropFromPeak.toFixed(2) + '%',
+          oldStop,
+          newStop: trailingStopPrice,
+          trailingPct: (trailingPct * 100) + '%'
+        });
       }
     }
   }
 
   shouldExitPosition(position: Position, indicatorSellStrength?: number): ExitResult {
-    const partialPercents = this.exitConfig.partialExitPercents ?? [0.33, 0.33, 0.34];
-
-    // Stop loss
+    // 1. Stop loss / Trailing stop (20% from peak)
     if (position.stopLoss && position.currentPrice <= position.stopLoss) {
-      return { shouldExit: true, reason: 'Stop loss triggered' };
+      const dropFromPeak = ((position.highWaterMark - position.currentPrice) / position.highWaterMark) * 100;
+      return { 
+        shouldExit: true, 
+        reason: `Trailing stop 20% hit - Peak: ${position.highWaterMark.toFixed(6)} Current: ${position.currentPrice.toFixed(6)} Drop: ${dropFromPeak.toFixed(2)}%` 
+      };
     }
 
-    // Partial take-profit exits
-    if (position.takeProfit && position.partialExits < position.takeProfit.length) {
+    // 2. Partial take-profit - only if configured (disabled in 20% mode)
+    const partialPercents = this.exitConfig.partialExitPercents ?? [1.0];
+    if (position.takeProfit && position.partialExits < position.takeProfit.length && partialPercents[0] < 1.0) {
       const nextTp = position.takeProfit[position.partialExits];
       if (position.currentPrice >= nextTp) {
         const pctIdx = Math.min(position.partialExits, partialPercents.length - 1);
@@ -198,65 +181,27 @@ export class RiskManager {
       }
     }
 
-    // Indicator-based exit
-    if (this.exitConfig.indicatorExitEnabled && indicatorSellStrength != null && indicatorSellStrength > 0.5) {
+    // 3. Indicator exit - disabled in 20% mode via config
+    if (this.exitConfig.indicatorExitEnabled && indicatorSellStrength != null && indicatorSellStrength > 0.6) {
       const pnlRatio = (position.currentPrice - position.entryPrice) / position.entryPrice;
       if (pnlRatio > 0) {
         return { shouldExit: true, reason: 'Indicator reversal (profitable)' };
       }
-      // Losing position: tighten stop instead of immediate exit
-      const atr = position.currentATR ?? 0;
-      if (atr > 0) {
-        const tightStop = position.entryPrice - 0.5 * atr;
-        if (tightStop > (position.stopLoss || 0)) {
-          position.stopLoss = tightStop;
-          logger.info('Stop tightened by indicator signal', {
-            positionId: position.id,
-            newStop: tightStop,
-          });
-        }
-      }
     }
 
-    // Dynamic hold time
+    // 4. Max hold time
     if (this.exitConfig.maxHoldMinutes != null && this.exitConfig.maxHoldMinutes > 0) {
       const holdMinutes = (Date.now() - position.entryTime) / 60000;
-      let effectiveMaxHold = this.exitConfig.maxHoldMinutes;
-
-      if (this.exitConfig.dynamicHoldTime) {
-        const pnlRatio = (position.currentPrice - position.entryPrice) / position.entryPrice;
-        const trending = position.currentPrice > position.entryPrice;
-        if (pnlRatio > 0 && trending) {
-          effectiveMaxHold *= 1.5;
-        } else if (pnlRatio < 0) {
-          effectiveMaxHold *= 0.5;
-        }
-
-        // Emergency exit: loss > 1x ATR after half the hold period
-        const atr = position.currentATR ?? 0;
-        if (atr > 0 && holdMinutes >= effectiveMaxHold * 0.5) {
-          const loss = position.entryPrice - position.currentPrice;
-          if (loss > atr) {
-            return { shouldExit: true, reason: 'Emergency exit: loss exceeds ATR at half-hold' };
-          }
-        }
-      }
-
-      if (holdMinutes >= effectiveMaxHold) {
-        return { shouldExit: true, reason: 'Max hold time' };
+      if (holdMinutes >= this.exitConfig.maxHoldMinutes) {
+        return { shouldExit: true, reason: `Max hold time ${this.exitConfig.maxHoldMinutes}min reached` };
       }
     }
 
     return { shouldExit: false };
   }
 
-  getPositions(): Position[] {
-    return Array.from(this.positions.values());
-  }
-
-  getPosition(positionId: string): Position | undefined {
-    return this.positions.get(positionId);
-  }
+  getPositions(): Position[] { return Array.from(this.positions.values()); }
+  getPosition(positionId: string): Position | undefined { return this.positions.get(positionId); }
 
   applyPartialExit(positionId: string, sellPercent: number): number {
     const position = this.positions.get(positionId);
@@ -266,30 +211,12 @@ export class RiskManager {
     position.partialExits += 1;
     const pnl = (position.currentPrice - position.entryPrice) * sellSize;
     this.dailyPnL += pnl;
-    logger.info('Partial exit applied', {
-      positionId,
-      sellSize,
-      remaining: position.remainingSize,
-      partialExits: position.partialExits,
-      pnl,
-    });
+    logger.info('Partial exit applied', { positionId, sellSize, remaining: position.remainingSize, partialExits: position.partialExits, pnl });
     return sellSize;
   }
 
-  getLastTradeTime(): number {
-    return this.lastTradeTime;
-  }
-
-  resetDailyPnL(): void {
-    this.dailyPnL = 0;
-    logger.info('Daily PnL reset');
-  }
-
-  getDailyPnL(): number {
-    return this.dailyPnL;
-  }
-
-  getMaxDrawdown(): number {
-    return this.maxDrawdown;
-  }
+  getLastTradeTime(): number { return this.lastTradeTime; }
+  resetDailyPnL(): void { this.dailyPnL = 0; logger.info('Daily PnL reset'); }
+  getDailyPnL(): number { return this.dailyPnL; }
+  getMaxDrawdown(): number { return this.maxDrawdown; }
 }
