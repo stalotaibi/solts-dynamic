@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dynamic Watchlist (20 tokens)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; background: #0f0f12; color: #e4e4e7; }
+    h2 { font-size: 1rem; margin: 0 0 0.75rem 0; }
+    .card { background: #18181b; border-radius: 8px; padding: 1rem; max-width: 360px; }
+    .loading { color: #71717a; }
+    .error { color: #f87171; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 0.35rem 0; border-bottom: 1px solid #27272a; display: flex; justify-content: space-between; }
+    li:last-child { border-bottom: none; }
+    .count { color: #71717a; font-size: 0.875rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Dynamic Watchlist</h2>
+    <div id="status" class="loading">Loading...</div>
+    <ul id="list"></ul>
+    <div id="count" class="count"></div>
+  </div>
+  <script>
+    var LIMIT = 20;
+    var apiBase = window.location.origin;
+    fetch(apiBase + '/api/candidates?limit=' + LIMIT)
+      .then(function(r) { if (!r.ok) throw new Error('Failed'); return r.json(); })
+      .then(function(data) {
+        var candidates = data.candidates || [];
+        document.getElementById('status').textContent = '';
+        document.getElementById('list').innerHTML = candidates.map(function(c) {
+          return '<li><span>' + (c.symbol || '-') + '</span></li>';
+        }).join('');
+        document.getElementById('count').textContent = candidates.length + ' of ' + LIMIT + ' tokens';
+      })
+      .catch(function() {
+        document.getElementById('status').textContent = 'Failed to load watchlist.';
+        document.getElementById('count').textContent = '0 of ' + LIMIT + ' tokens';
+      });
+  </script>
+</body>
+</html>

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Dynamic Watchlist (20 tokens)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 1rem; background: #0f0f12; color: #e4e4e7; }
+    h2 { font-size: 1rem; margin: 0 0 0.75rem 0; }
+    .card { background: #18181b; border-radius: 8px; padding: 1rem; max-width: 360px; }
+    .loading { color: #71717a; }
+    .error { color: #f87171; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li { padding: 0.35rem 0; border-bottom: 1px solid #27272a; display: flex; justify-content: space-between; }
+    li:last-child { border-bottom: none; }
+    .count { color: #71717a; font-size: 0.875rem; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h2>Dynamic Watchlist</h2>
+    <div id="status" class="loading">Loading…</div>
+    <ul id="list"></ul>
+    <div id="count" class="count"></div>
+  </div>
+  <script>
+    const LIMIT = 20;
+    const apiBase = window.location.origin;
+    const listEl = document.getElementById('list');
+    const statusEl = document.getElementById('status');
+    const countEl = document.getElementById('count');
+
+    fetch(apiBase + '/api/candidates?limit=' + LIMIT)
+      .then((r) => {
+        if (!r.ok) throw new Error('Failed to load watchlist');
+        return r.json();
+      })
+      .then((data) => {
+        const candidates = data.candidates || [];
+        statusEl.textContent = '';
+        statusEl.className = '';
+        listEl.innerHTML = candidates
+          .map((c) => '<li><span>' + (c.symbol || '—') + '</span><span style="color:#71717a;font-size:0.75rem">' + (c.address ? c.address.slice(0, 8) + '…' : '') + '</span></li>')
+          .join('');
+        countEl.textContent = candidates.length + ' of ' + LIMIT + ' tokens';
+      })
+      .catch((e) => {
+        statusEl.textContent = 'Failed to load watchlist. Check connection.';
+        statusEl.className = 'error';
+        countEl.textContent = '0 of ' + LIMIT + ' tokens';
+      });
+  </script>
+</body>
+</html>

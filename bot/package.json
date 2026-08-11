@@ -1,0 +1,33 @@
+{
+  "name": "solbot",
+  "version": "1.0.0",
+  "description": "Solana trading bot with multi-indicator support",
+  "main": "dist/index.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx src/index.ts",
+    "top-gainers": "tsx src/scripts/top-gainers.ts",
+    "api": "tsx src/scripts/serve-api.ts",
+    "sell-holdings": "tsx src/scripts/sell-holdings.ts",
+    "sell-holdings-dry": "tsx src/scripts/sell-holdings.ts --dry-run"
+  },
+  "keywords": [
+    "solana",
+    "trading",
+    "bot"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@solana/web3.js": "^1.87.6",
+    "dotenv": "^16.3.1",
+    "ws": "^8.19.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "@types/ws": "^8.18.1",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.2"
+  }
+}

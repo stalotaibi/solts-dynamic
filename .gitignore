@@ -1,0 +1,33 @@
+# =============================================================================
+# SOLTS — gitignore
+# =============================================================================
+
+# ---- Secrets (NEVER commit these) ------------------------------------------
+.env
+bot/.env
+
+# ---- Bot build + runtime ---------------------------------------------------
+bot/dist/
+bot/node_modules/
+bot/bot.log
+bot/bot.pid
+bot/data/
+
+# ---- Dashboard build + runtime ---------------------------------------------
+dashboard/.next/
+dashboard/node_modules/
+dashboard/.env.local
+dashboard/dashboard.log
+dashboard/dashboard.pid
+
+# ---- OS / editor -----------------------------------------------------------
+.DS_Store
+Thumbs.db
+.cursor/
+.vscode/
+*.swp
+*.swo
+
+# ---- Logs ------------------------------------------------------------------
+*.log
+*.pid

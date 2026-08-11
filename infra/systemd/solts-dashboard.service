@@ -1,0 +1,18 @@
+[Unit]
+Description=SOLTS Trading Dashboard (Next.js)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{SOLTS_DIR}}/dashboard
+EnvironmentFile={{SOLTS_DIR}}/.env
+ExecStart=/usr/bin/npm run start
+Restart=always
+RestartSec=10
+StandardOutput=append:{{SOLTS_DIR}}/dashboard/dashboard.log
+StandardError=append:{{SOLTS_DIR}}/dashboard/dashboard.log
+
+[Install]
+WantedBy=multi-user.target

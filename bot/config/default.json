@@ -1,0 +1,122 @@
+{
+  "solana": {
+    "commitment": "confirmed",
+    "maxRetries": 3,
+    "retryDelay": 1000
+  },
+  "market": {
+    "provider": "dexscreener",
+    "defaultPair": "SOL",
+    "cacheTtlSeconds": 60,
+    "watchlist": [
+      "SOL"
+    ],
+    "useTopGainers": true,
+    "topGainersCount": 8,
+    "scanSource": "earlyMovers",
+    "watchlistRefreshMinutes": 15,
+    "maxTokenAgeSeconds": null,
+    "minLiquidityUsd": 3000,
+    "candidateScoreThreshold": 0.4,
+    "minTokenAgeSeconds": 300
+  },
+  "indicators": {
+    "indicators": {
+      "volumeSpike": {
+        "enabled": false,
+        "weight": 0,
+        "params": {
+          "period": 5,
+          "spikeMultiplier": 2
+        }
+      },
+      "macd": {
+        "enabled": true,
+        "weight": 0.35,
+        "params": {
+          "fastPeriod": 8,
+          "slowPeriod": 17,
+          "signalPeriod": 9
+        }
+      },
+      "ema": {
+        "enabled": true,
+        "weight": 0.35,
+        "params": {
+          "shortPeriod": 5,
+          "longPeriod": 13
+        }
+      },
+      "bollinger": {
+        "enabled": true,
+        "weight": 0.25,
+        "params": {
+          "period": 14,
+          "stdDev": 2
+        }
+      },
+      "rsi": {
+        "enabled": true,
+        "weight": 0.05,
+        "params": {
+          "period": 14
+        }
+      },
+      "atr": {
+        "enabled": true,
+        "weight": 0,
+        "params": {
+          "period": 14
+        }
+      }
+    },
+    "signalThreshold": 0.25,
+    "requireConsensus": false
+  },
+  "trading": {
+    "riskManagement": {
+      "maxPositionSize": 0.1,
+      "riskPerTrade": 0.05,
+      "maxDailyLoss": 0.15,
+      "maxDrawdown": 0.15,
+      "maxConcurrentPositions": 3
+    },
+    "entry": {
+      "minSignalStrength": 0.35,
+      "minConfidence": 0.3,
+      "requireVolumeConfirmation": false,
+      "cooldownMinutes": 10
+    },
+    "exit": {
+      "stopLoss": 0.05,
+      "takeProfit": [
+        0.08,
+        0.15,
+        0.25
+      ],
+      "trailingStop": true,
+      "trailingStopDistance": 0.03,
+      "maxHoldMinutes": 120,
+      "stopLossAtrMultiplier": 2.5,
+      "trailingStopAtrMultiplier": 2,
+      "partialExitPercents": [
+        0.33,
+        0.33,
+        0.34
+      ],
+      "indicatorExitEnabled": true,
+      "dynamicHoldTime": true
+    },
+    "execution": {
+      "slippageTolerance": 0.005,
+      "maxRetries": 3,
+      "confirmationTimeout": 30,
+      "paperOnly": false
+    }
+  },
+  "timing": {
+    "scanIntervalMs": 30000,
+    "monitorIntervalMs": 10000
+  },
+  "logLevel": "INFO"
+}

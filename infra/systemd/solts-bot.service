@@ -1,0 +1,18 @@
+[Unit]
+Description=SOLTS Trading Bot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{USER}}
+WorkingDirectory={{SOLTS_DIR}}/bot
+EnvironmentFile={{SOLTS_DIR}}/.env
+ExecStart=/usr/bin/npx tsx src/index.ts
+Restart=always
+RestartSec=10
+StandardOutput=append:{{SOLTS_DIR}}/bot/bot.log
+StandardError=append:{{SOLTS_DIR}}/bot/bot.log
+
+[Install]
+WantedBy=multi-user.target
